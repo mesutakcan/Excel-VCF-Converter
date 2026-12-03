@@ -7,6 +7,13 @@ Option Explicit
 ' Row of the Data sheet that holds the column headers; contacts start on the next row
 Public Const HEADER_ROW As Long = 2
 
+' Worksheet and cell names shared by the modules (defined once)
+Public Const LOG_SHEET As String = "Log"
+Public Const MERGE_SHEET As String = "Merge"
+Public Const MERGEBACKUP_SHEET As String = "MergeBackup"
+Public Const ABOUT_SHEET As String = "About"
+Public Const ABOUT_CELL As String = "C3"
+
 ' Row indexes in the lang_data table (Strings sheet)
 Public Const S_TITLE As Long = 26
 Public Const S_BTN_EXPORT As Long = 27
@@ -106,6 +113,8 @@ Public Const S_MRG_LOG_INTO As Long = 188
 Public Const S_MRG_LOG_COPY As Long = 189
 Public Const S_MRG_LOG_DIFF As Long = 190
 Public Const S_OP_MERGE As Long = 191
+Public Const S_CSV_FILE_TYPE As Long = 194
+Public Const S_GOOGLE_LIMIT_WARN As Long = 195
 
 ' Returns the text at row idx of the lang_data table in the selected language
 Public Function Txt(ByVal idx As Long) As String
@@ -153,6 +162,7 @@ Private Function ListName(ByVal key As String) As String
         Case "dup_match": ListName = "dup"
         Case "merge_level": ListName = "merge"
         Case "merge_method": ListName = "mmethod"
+        Case "export_format": ListName = "format"
     End Select
 End Function
 
@@ -307,6 +317,7 @@ Private Function DefaultSetting(ByVal key As String) As String
         Case "dup_match": DefaultSetting = "All columns"
         Case "merge_level": DefaultSetting = "Normal"
         Case "merge_method": DefaultSetting = "Combine all"
+        Case "export_format": DefaultSetting = "vCard 3.0 (Standard)"
     End Select
 End Function
 
@@ -347,12 +358,12 @@ Public Sub OnSettingsChanged(ByVal Target As Range)
     Application.EnableEvents = False
     On Error GoTo done
     keys = Array("import_encoding", "ansi_codepage", "add_missing", "export_bom", "fold_lines", "fn_format", _
-                 "untyped_phone", "phone_format", "export_scope", "highlight", "write_log", "dup_match", "merge_level", "merge_method")
+                 "untyped_phone", "phone_format", "export_scope", "highlight", "write_log", "dup_match", "merge_level", "merge_method", "export_format")
     For k = 0 To UBound(keys)
         list = ListName(CStr(keys(k)))
         Set c = SettingCell(CStr(keys(k)))
         If Not c Is Nothing Then
-            canonical = CanonicalOption(list, Trim$(CStr(c.value)))
+            If Not IsError(c.value) Then canonical = CanonicalOption(list, Trim$(CStr(c.value)))
             If Len(canonical) > 0 Then c.value = LocalizedOption(list, canonical, LangNo())
         End If
     Next k
@@ -373,47 +384,8 @@ End Sub
 Sub button8_Click()
     Dim ws As Worksheet
     On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets("About")
+    Set ws = ThisWorkbook.Worksheets(ABOUT_SHEET)
     If Not ws Is Nothing Then
-        Application.GoTo ws.Range("C3")
+        Application.GoTo ws.Range(ABOUT_CELL)
     End If
-End Sub
-
-' Settings sayfasýndaki Benzerlik Düzeyi ve Birleþtirme Yöntemi tablolarýný ve adlandýrýlmýþ aralýklarýný yapýlandýrýr
-Public Sub Setup_Merge_Options()
-    Dim ws As Worksheet
-    On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets("Settings")
-    If ws Is Nothing Then Exit Sub
-    
-    ' Benzerlik düzeyi tablosu (H30:I33)
-    ws.Cells(30, 8).value = "Exact"
-    ws.Cells(30, 9).value = "Özdeþ"
-    ws.Cells(31, 8).value = "Safe"
-    ws.Cells(31, 9).value = "Güvenli"
-    ws.Cells(32, 8).value = "Normal"
-    ws.Cells(32, 9).value = "Normal"
-    ws.Cells(33, 8).value = "Extended"
-    ws.Cells(33, 9).value = "Kapsamlý"
-    
-    ' Birleþtirme yöntemi tablosu (H34:I36)
-    ws.Cells(34, 8).value = "Keep main only"
-    ws.Cells(34, 9).value = "Yalnýzca asýl kayýt"
-    ws.Cells(35, 8).value = "Fill empty fields"
-    ws.Cells(35, 9).value = "Boþlarý doldur"
-    ws.Cells(36, 8).value = "Combine all"
-    ws.Cells(36, 9).value = "Hepsini birleþtir"
-    
-    ' Tanýmlý adlarý güncelle
-    ThisWorkbook.names.Add Name:="opt_merge_tbl", RefersTo:="=Settings!$H$30:$I$33"
-    ThisWorkbook.names.Add Name:="opt_mmethod_tbl", RefersTo:="=Settings!$H$34:$I$36"
-    
-    ' Açýklama hücresini güncelle (C18)
-    ws.Range("C18").value = "Özdeþ: yalnýzca birebir ayný ad ve ortak telefon/e-posta. Güvenli: ayný veya birbirini kapsayan adlar. Normal: ayrýca baþ harf veya tek harf yazým farký. Kapsamlý: sýralý sözcük eþleþmesi ve geniþletilmiþ baðlar."
-    
-    MsgBox "Ayarlar tablosu güncellendi. 'Özdeþ' (Exact) ve 'Kapsamlý' (Extended) seçenekleri eklendi.", vbInformation
-End Sub
-
-Public Sub Setup_Extended_Option()
-    Setup_Merge_Options
 End Sub

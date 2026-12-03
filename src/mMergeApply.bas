@@ -26,6 +26,7 @@ Private Const BK_LEAD As Long = 4
 Private mMethod As Long
 Private mAddColumns As Boolean
 Private mUnplaced As Long
+Private mDuplicateSlots As Long
 Private mStamp As String
 
 Private mRemove() As Boolean
@@ -66,7 +67,7 @@ Private Function MergeKind(ByVal family As String) As Long
     End If
 End Function
 
-' Values of these groups are compared across all fields of the group (a number written under another label is the same number)
+' Identity groups; phones and e-mails are further scoped by their field family.
 Private Function IdGroup(ByVal prop As String) As Long
     Select Case prop
         Case "TEL": IdGroup = 1
@@ -76,37 +77,39 @@ Private Function IdGroup(ByVal prop As String) As Long
     End Select
 End Function
 
-Private Function ValueId(ByVal group As Long, ByVal v As String) As String
-    Dim t As String
+Private Function ValueId(ByVal group As Long, ByVal family As String, ByVal v As String) As String
+    Dim t As String, identity As String
     Select Case group
         Case 1
-            ValueId = PhoneIdentity(v)
+            identity = PhoneIdentity(v)
         Case 2
-            ValueId = LowerAscii(v)
+            identity = LowerAscii(v)
         Case 4
             t = FoldText(v)
             If Left$(t, 6) = "https " Then t = Mid$(t, 7)
             If Left$(t, 5) = "http " Then t = Mid$(t, 6)
             If Left$(t, 4) = "www " Then t = Mid$(t, 5)
-            ValueId = t
+            identity = t
         Case Else
-            ValueId = FoldText(v)
+            identity = FoldText(v)
     End Select
+    If group = 1 Or group = 2 Then identity = UCase$(family) & Chr$(2) & identity
+    ValueId = identity
 End Function
 
-Private Sub AddId(ByRef ids() As String, ByVal group As Long, ByVal v As String)
+Private Sub AddId(ByRef ids() As String, ByVal group As Long, ByVal family As String, ByVal v As String)
     Dim id As String
     If group < 1 Then Exit Sub
-    id = ValueId(group, v)
+    id = ValueId(group, family, v)
     If Len(id) > 0 Then
         If InStr(ids(group), "|" & id & "|") = 0 Then ids(group) = ids(group) & id & "|"
     End If
 End Sub
 
-Private Function HasId(ByRef ids() As String, ByVal group As Long, ByVal v As String) As Boolean
+Private Function HasId(ByRef ids() As String, ByVal group As Long, ByVal family As String, ByVal v As String) As Boolean
     Dim id As String
     If group < 1 Then Exit Function
-    id = ValueId(group, v)
+    id = ValueId(group, family, v)
     If Len(id) > 0 Then HasId = (InStr(ids(group), "|" & id & "|") > 0)
 End Function
 
@@ -122,12 +125,12 @@ Private Sub LoadIds(ByVal p As Long, ByRef ids() As String)
         If gFldCol(f) > 0 Then
             If MergeKind(gFldFamily(f)) = KIND_SLOT Then
                 v = CellText(gData(p, gFldCol(f)))
-                If Len(v) > 0 Then AddId ids, IdGroup(gFldProp(f)), v
+                If Len(v) > 0 Then AddId ids, IdGroup(gFldProp(f)), gFldFamily(f), v
             End If
         End If
     Next f
     For k = 1 To xCount
-        If Len(xVal(p, k)) > 0 Then AddId ids, IdGroup(xProp(k)), xVal(p, k)
+        If Len(xVal(p, k)) > 0 Then AddId ids, IdGroup(xProp(k)), xFamily(k), xVal(p, k)
     Next k
 End Sub
 
@@ -157,17 +160,7 @@ Private Sub SetCell(ByVal p As Long, ByVal c As Long, ByVal v As Variant)
 End Sub
 
 Private Function KeyInUse(ByVal key As String) As Boolean
-    Dim k As Long
-    If FieldIndexByKey(key) > 0 Then
-        KeyInUse = True
-        Exit Function
-    End If
-    For k = 1 To xCount
-        If xKey(k) = key Then
-            KeyInUse = True
-            Exit Function
-        End If
-    Next k
+    KeyInUse = KeyInUseIn(key, xKey, xCount)
 End Function
 
 Private Function NewColumn(ByVal restoreField As Long, ByVal key As String, ByVal prop As String, ByVal params As String, _
@@ -340,9 +333,9 @@ Private Sub MergeFrom(ByVal p As Long, ByVal s As Long, ByRef ids() As String)
                 Select Case MergeKind(gFldFamily(f))
                     Case KIND_SLOT
                         g = IdGroup(gFldProp(f))
-                        If Not HasId(ids, g, v) Then
+                        If Not HasId(ids, g, gFldFamily(f), v) Then
                             If PlaceSlot(p, gFldFamily(f), v) Then
-                                AddId ids, g, v
+                                AddId ids, g, gFldFamily(f), v
                             Else
                                 mUnplaced = mUnplaced + 1
                                 LogAdd RecordName(gData, p), FieldHeader(f), Txt(S_R_NO_FREE), v
@@ -365,10 +358,9 @@ Private Sub MergeFrom(ByVal p As Long, ByVal s As Long, ByRef ids() As String)
     Next f
 End Sub
 
-' Keeps the first occurrence of each phone, e-mail, address or URL in the main
-' record.  The same value may be stored under different labels (for example,
-' mobile and work), so identities are compared across all fields of the type.
-Private Sub RemoveDuplicateSlots(ByVal p As Long)
+' Keeps the first occurrence of each phone and e-mail within its field family.
+' Addresses and URLs continue to be compared across all fields of their type.
+Private Sub RemoveDuplicateSlots(ByVal p As Long, Optional ByVal includeAdrUrl As Boolean = True)
     Dim ids(1 To 4) As String
     Dim f As Long, c As Long, g As Long
     Dim v As String
@@ -376,23 +368,71 @@ Private Sub RemoveDuplicateSlots(ByVal p As Long)
     For g = 1 To 4
         ids(g) = "|"
     Next g
-    For c = 1 To gLastCol
-        For f = 1 To gFldCount
-            If gFldCol(f) = c And MergeKind(gFldFamily(f)) = KIND_SLOT Then
-                g = IdGroup(gFldProp(f))
-                v = CellText(gData(p, c))
-                If Len(v) > 0 And g > 0 Then
-                    If HasId(ids, g, v) Then
-                        SetCell p, c, vbNullString
-                    Else
-                        AddId ids, g, v
+    ' Fields are visited in definition order so slot 1 wins over later slots,
+    ' regardless of where the user moved the columns on the Data sheet.
+    For f = 1 To gFldCount
+        c = gFldCol(f)
+        If c > 0 And MergeKind(gFldFamily(f)) = KIND_SLOT Then
+            g = IdGroup(gFldProp(f))
+            If g > 0 Then
+                If includeAdrUrl Or g <= 2 Then
+                    v = CellText(gData(p, c))
+                    If Len(v) > 0 Then
+                        If HasId(ids, g, gFldFamily(f), v) Then
+                            SetCell p, c, vbNullString
+                            If g <= 2 Then mDuplicateSlots = mDuplicateSlots + 1
+                        Else
+                            AddId ids, g, gFldFamily(f), v
+                        End If
                     End If
                 End If
-                Exit For
+            End If
+        End If
+    Next f
+End Sub
+
+Private Function CountDuplicateSlots() As Long
+    Dim ids(1 To 4) As String
+    Dim p As Long, f As Long, c As Long, g As Long
+    Dim v As String
+
+    For p = 1 To gN
+        For g = 1 To 4
+            ids(g) = "|"
+        Next g
+        For f = 1 To gFldCount
+            c = gFldCol(f)
+            If c > 0 And MergeKind(gFldFamily(f)) = KIND_SLOT Then
+                g = IdGroup(gFldProp(f))
+                If g > 0 And g <= 2 Then
+                    v = CellText(gData(p, c))
+                    If Len(v) > 0 Then
+                        If HasId(ids, g, gFldFamily(f), v) Then
+                            CountDuplicateSlots = CountDuplicateSlots + 1
+                        Else
+                            AddId ids, g, gFldFamily(f), v
+                        End If
+                    End If
+                End If
             End If
         Next f
-    Next c
-End Sub
+    Next p
+End Function
+
+Private Function DuplicateSlotsMessage(ByVal count As Long, ByVal completed As Boolean) As String
+    If LangNo() = 2 Then
+        DuplicateSlotsMessage = CStr(count) & " yinelenen telefon/e-posta de" & ChrW$(&H11F) & "eri "
+        If completed Then
+            DuplicateSlotsMessage = DuplicateSlotsMessage & "temizlendi."
+        Else
+            DuplicateSlotsMessage = DuplicateSlotsMessage & "temizlenecek."
+        End If
+    ElseIf completed Then
+        DuplicateSlotsMessage = CStr(count) & " duplicate phone/e-mail fields cleared."
+    Else
+        DuplicateSlotsMessage = CStr(count) & " duplicate phone/e-mail fields will be cleared."
+    End If
+End Function
 
 Private Sub MergeCluster(ByVal root As Long)
     Dim ids(1 To 4) As String
@@ -459,6 +499,7 @@ Private Sub PrepareMerge()
     xCount = 0
     chN = 0
     mUnplaced = 0
+    mDuplicateSlots = 0
     ReDim chRec(1 To 64)
     ReDim chCol(1 To 64)
     ReDim mRestored(1 To gFldCount)
@@ -504,6 +545,12 @@ Private Sub PrepareMerge()
             End If
         End If
     Next root
+
+    ' Clean repeated phone and e-mail values from every row that will remain,
+    ' including records that were not part of an automatic merge.
+    For i = 1 To gN
+        If Not mRemove(i) Then RemoveDuplicateSlots i, False
+    Next i
 End Sub
 
 ' ---------------------------------------------------------------- changing the sheets
@@ -522,7 +569,7 @@ Private Sub WriteBackup(ByVal ws As Worksheet)
         bk(1, BK_LEAD + c) = CStr(ws.Cells(HEADER_ROW, c).value)
     Next c
 
-    Set bs = SheetByName("MergeBackup", True)
+    Set bs = SheetByName(MERGEBACKUP_SHEET, True)
     lastUsed = bs.Cells(bs.rows.count, 1).End(xlUp).Row
     If lastUsed = 1 And Len(CStr(bs.Cells(1, 1).value)) = 0 Then
         startRow = 1
@@ -563,6 +610,8 @@ Private Sub WriteCells(ByVal ws As Worksheet)
     Dim j As Long, i As Long, k As Long
     Dim cel As Range
     Dim v As Variant
+    Dim arr() As Variant
+    Dim hasData As Boolean
 
     For j = 1 To chN
         i = chRec(j)
@@ -574,9 +623,17 @@ Private Sub WriteCells(ByVal ws As Worksheet)
         cel.value = v
     Next j
     For k = 1 To xCount
+        hasData = False
+        ReDim arr(1 To gN, 1 To 1)
         For i = 1 To gN
-            If Len(xVal(i, k)) > 0 Then ws.Cells(gFirstRow + i - 1, xCol(k)).value = xVal(i, k)
+            If Len(xVal(i, k)) > 0 Then
+                arr(i, 1) = xVal(i, k)
+                hasData = True
+            Else
+                arr(i, 1) = Empty
+            End If
         Next i
+        If hasData Then ws.Range(ws.Cells(gFirstRow, xCol(k)), ws.Cells(gFirstRow + gN - 1, xCol(k))).value = arr
     Next k
 End Sub
 
@@ -615,8 +672,8 @@ End Sub
 ' Merges the records of the same person (the groups on the Merge sheet that are not marked for review) using the
 ' method chosen on the Settings sheet. Deleted rows are copied to the MergeBackup sheet first.
 Public Sub Merge_Apply()
-    Dim ws As Worksheet, rep As Worksheet
-    Dim plan As Long, reviewGroups As Long
+    Dim ws As Worksheet
+    Dim plan As Long, reviewGroups As Long, duplicateSlots As Long
     Dim groupsDone As Long, removedRows As Long, copyRows As Long, columnsAdded As Long, unplaced As Long
     Dim logWritten As Boolean
     Dim msg As String, errText As String, stage As String
@@ -641,7 +698,8 @@ Public Sub Merge_Apply()
         MsgBox Txt(S_NO_DATA), vbInformation
         Exit Sub
     End If
-    If gAutoGroups = 0 And gCopyRows = 0 Then
+    If gAutoGroups = 0 And gCopyRows = 0 Then duplicateSlots = CountDuplicateSlots()
+    If gAutoGroups = 0 And gCopyRows = 0 And duplicateSlots = 0 Then
         ProgressEnd
         MsgBox Txt(S_MRG_NOTHING), vbInformation
         Exit Sub
@@ -649,11 +707,15 @@ Public Sub Merge_Apply()
     ProgressUpdate 1#
     ProgressEnd
 
-    msg = Txt(S_MRG_APPLY_Q) & vbCrLf & vbCrLf & _
-          gAutoGroups & " " & Txt(S_MRG_GROUPS_AUTO) & vbCrLf & _
-          gRowsGone & " " & Txt(S_MRG_ROWS_GONE) & " (" & gCopyRows & " " & Txt(S_MRG_IDENT_OF) & ")" & vbCrLf & _
-          Txt(S_SET_MMETHOD) & ": " & OptionLabel("merge_method") & vbCrLf & vbCrLf & _
-          Txt(S_MRG_BACKUP_NOTE)
+    If gAutoGroups = 0 And gCopyRows = 0 Then
+        msg = Txt(S_MRG_NOTHING) & vbCrLf & vbCrLf & DuplicateSlotsMessage(duplicateSlots, False)
+    Else
+        msg = Txt(S_MRG_APPLY_Q) & vbCrLf & vbCrLf & _
+              gAutoGroups & " " & Txt(S_MRG_GROUPS_AUTO) & vbCrLf & _
+              gRowsGone & " " & Txt(S_MRG_ROWS_GONE) & " (" & gCopyRows & " " & Txt(S_MRG_IDENT_OF) & ")" & vbCrLf & _
+              Txt(S_SET_MMETHOD) & ": " & OptionLabel("merge_method") & vbCrLf & vbCrLf & _
+              Txt(S_MRG_BACKUP_NOTE)
+    End If
     If MsgBox(msg, vbYesNo + vbQuestion + vbDefaultButton2) = vbNo Then Exit Sub
 
     groupsDone = gAutoGroups
@@ -673,7 +735,7 @@ Public Sub Merge_Apply()
     ProgressUpdate 0.2
 
     stage = "backup"
-    WriteBackup ws
+    If bkN > 1 Then WriteBackup ws
     ProgressUpdate 0.35
 
     stage = "columns"
@@ -704,10 +766,11 @@ Public Sub Merge_Apply()
 
     msg = groupsDone & " " & Txt(S_MRG_DONE) & vbCrLf & _
           removedRows & " " & Txt(S_MRG_ROWS_REMOVED) & " (" & copyRows & " " & Txt(S_MRG_IDENT_OF) & ")"
+    If mDuplicateSlots > 0 Then msg = msg & vbCrLf & DuplicateSlotsMessage(mDuplicateSlots, True)
     If columnsAdded > 0 Then msg = msg & vbCrLf & columnsAdded & " " & Txt(S_MRG_COLS_ADDED)
     If unplaced > 0 Then msg = msg & vbCrLf & unplaced & " " & Txt(S_MRG_UNPLACED)
     If reviewGroups > 0 Then msg = msg & vbCrLf & reviewGroups & " " & Txt(S_MRG_REVIEW_GROUPS)
-    msg = msg & vbCrLf & vbCrLf & Txt(S_MRG_BACKUP_WRITTEN)
+    If removedRows > 0 Then msg = msg & vbCrLf & vbCrLf & Txt(S_MRG_BACKUP_WRITTEN)
     If logWritten Then msg = msg & vbCrLf & Txt(S_LOG_WRITTEN)
 
     ' Creating or filling report/backup sheets can activate them.  Always

@@ -541,17 +541,7 @@ Private Function FieldHdrTROf(ByVal f As Long) As String
 End Function
 
 Private Function KeyInUse(ByVal key As String) As Boolean
-    Dim j As Long
-    If FieldIndexByKey(key) > 0 Then
-        KeyInUse = True
-        Exit Function
-    End If
-    For j = 1 To nvCount
-        If nvKey(j) = key Then
-            KeyInUse = True
-            Exit Function
-        End If
-    Next j
+    KeyInUse = KeyInUseIn(key, nvKey, nvCount)
 End Function
 
 ' Registers a column that will be created when the import is confirmed; returns its field number, 0 at the limit
@@ -624,7 +614,7 @@ End Function
 ' get new columns when "Add missing columns" is on, otherwise they are skipped and reported.
 Private Sub ResolveEntries(ByVal addMissing As Boolean)
     Dim e As Long, c As Long, curCard As Long
-    Dim fam As String, v As String, label As String, prop As String, key As String
+    Dim fam As String, v As String, label As String
     Dim fe As Long, slots As Long, pos As Long, Target As Long, kind As Long
     Dim gi As Long, mi As Long, fi As Long, oi As Long, ni As Long
     Dim composed As String, fnv As String, org As String

@@ -107,11 +107,11 @@ Public Function LogFlush(ByVal opName As String) As Boolean
     If Not SettingYes("write_log") Then Exit Function
 
     On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets("Log")
+    Set ws = ThisWorkbook.Worksheets(LOG_SHEET)
     On Error GoTo 0
     If ws Is Nothing Then
         Set ws = ThisWorkbook.Worksheets.Add(after:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.count))
-        ws.Name = "Log"
+        ws.Name = LOG_SHEET
     End If
     ws.Cells.Clear
 
@@ -244,8 +244,9 @@ Public Sub Clear_Data()
     lastRow = ws.UsedRange.Row + ws.UsedRange.rows.count - 1
 
     Dim hasOtherData As Boolean, shName As Variant, sh As Worksheet
-    For Each shName In Array("Log", "Merge", "MergeBackup")
+    For Each shName In Array(LOG_SHEET, MERGE_SHEET, MERGEBACKUP_SHEET)
         On Error Resume Next
+        Set sh = Nothing
         Set sh = ThisWorkbook.Worksheets(CStr(shName))
         On Error GoTo 0
         If Not sh Is Nothing Then
@@ -270,8 +271,9 @@ Public Sub Clear_Data()
     End If
 
     ' Also clear Log, Merge, and MergeBackup sheets
-    For Each shName In Array("Log", "Merge", "MergeBackup")
+    For Each shName In Array(LOG_SHEET, MERGE_SHEET, MERGEBACKUP_SHEET)
         On Error Resume Next
+        Set sh = Nothing
         Set sh = ThisWorkbook.Worksheets(CStr(shName))
         On Error GoTo 0
         If Not sh Is Nothing Then sh.Cells.Clear

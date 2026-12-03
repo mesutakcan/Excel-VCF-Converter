@@ -265,12 +265,13 @@ End Function
 
 Public Function LowerAscii(ByVal s As String) As String
     Dim k As Long, code As Long, res As String
+    res = Space$(Len(s))
     For k = 1 To Len(s)
         code = AscW(Mid$(s, k, 1))
         If code >= 65 And code <= 90 Then
-            res = res & Chr$(code + 32)
+            Mid$(res, k, 1) = Chr$(code + 32)
         Else
-            res = res & Mid$(s, k, 1)
+            Mid$(res, k, 1) = Mid$(s, k, 1)
         End If
     Next k
     LowerAscii = res
@@ -393,13 +394,6 @@ Private Function FindRoot(ByVal x As Long) As Long
     Loop
     FindRoot = x
 End Function
-
-Private Sub UnionRows(ByVal a As Long, ByVal b As Long)
-    Dim ra As Long, rb As Long
-    ra = FindRoot(a)
-    rb = FindRoot(b)
-    If ra <> rb Then mParent(ra) = rb
-End Sub
 
 ' Two records may be grouped for auto-merge: MUST share at least one phone/email AND have compatible names.
 ' Records sharing only a name key (different people like two "Ali AK") return False and are routed to the review list.
@@ -945,9 +939,9 @@ Public Function BuildPlan() As Long
     gData = ws.Range(ws.Cells(gFirstRow, 1), ws.Cells(lastRow, gLastCol)).value
 
     Select Case LCase$(SettingText("merge_level"))
-        Case "exact", "ozdes", "özdeþ": level = LEVEL_EXACT
-        Case "safe", "guvenli", "güvenli": level = LEVEL_SAFE
-        Case "extended", "kapsamli", "kapsamlý": level = LEVEL_EXTENDED
+        Case "exact", "ozdes": level = LEVEL_EXACT
+        Case "safe", "guvenli": level = LEVEL_SAFE
+        Case "extended", "kapsamli": level = LEVEL_EXTENDED
         Case Else: level = LEVEL_NORMAL
     End Select
     PrepareRows tok, keys, level
@@ -1292,7 +1286,7 @@ Public Function WriteReport() As Long
         out(line + 1, 8) = copyText(i)
     Next line
 
-    Set ws = SheetByName("Merge", True)
+    Set ws = SheetByName(MERGE_SHEET, True)
     ws.Cells.Clear
     ws.Range(ws.Cells(1, 1), ws.Cells(lines + 1, 8)).NumberFormat = "@"
     ws.Range(ws.Cells(1, 1), ws.Cells(lines + 1, 8)).value = out
@@ -1316,7 +1310,6 @@ End Function
 
 ' Looks for records of the same person and writes the analysis to the Merge sheet. The Data sheet is not changed.
 Public Sub Merge_Contacts()
-    Dim rep As Worksheet
     Dim plan As Long, reviewGroups As Long
     Dim msg As String, errText As String, stage As String
 

@@ -295,7 +295,7 @@ End Function
 
 ' Folds a vCard line at 75 octets (UTF-8) with CRLF + space, never splitting a character
 Public Function FoldLine(ByVal s As String) As String
-    Dim res As String, ch As String
+    Dim res As String
     Dim k As Long, code As Long, size As Long, used As Long, limit As Long, unit As Long
 
     limit = 75

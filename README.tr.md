@@ -9,9 +9,16 @@
 
 # Excel-VCF-Converter
 
-Excel-VCF-Converter, kişileri bir çalışma sayfasında yönetmek ve vCard (`.vcf`) dosyalarıyla alışveriş yapmak için tasarlanmış, makro etkin bir Microsoft Excel çalışma kitabıdır. VCF kişilerini **Data** sayfasına aktarır ve kişileri vCard 3.0 biçiminde dışa aktarır.
+Excel-VCF-Converter, kişileri bir çalışma sayfasında yönetmek ve vCard (`.vcf`) veya CSV dosyalarıyla alışveriş yapmak için tasarlanmış, makro etkin bir Microsoft Excel çalışma kitabıdır. VCF kişilerini **Data** sayfasına aktarır ve kişileri vCard 3.0 veya CSV (Google Kişiler, Outlook, Apple / iCloud) biçiminde dışa aktarır.
 
 ![Excel-VCF-Converter](docs/excel-vcf-converter.png)
+
+## v4.0'daki Yenilikler
+
+- Ayarlar'a beş seçilebilir hedef sunan **Dışa aktarma formatı** eklendi: **vCard 3.0 (Standart)**, **Google Kişiler (CSV)**, **Google Kişiler (vCard 3.0)**, **Outlook (CSV)** ve **Apple / iCloud (vCard 3.0)**.
+- **Google Kişiler (CSV)**, resmi Google Kişiler içe aktarma şablonuna uygun sütunlarla (`Name Prefix`..`Labels`), dinamik çoklu yuvalarla (`Phone 1..N`, `E-mail 1..N`, `Address 1..N`, `Website 1..N`), `Custom Field 1..N` alanlarıyla ve ` ::: ` ayırıcılı `Labels` yapısıyla çıktı üretir.
+- **Google Kişiler (vCard 3.0)** ve **Apple / iCloud (vCard 3.0)**, `X-ABShowAs:COMPANY`, `EMAIL` parametreleri ve `itemN` / `X-ABLabel` özelliklerini ilgili platforma göre uyarlar; Google dışa aktarımlarında tek dosyada 3.000 kişi aşıldığında uyarı verir.
+- **Outlook (CSV)**, Outlook uyumlu sütunlar ve UTF-8 BOM ile çıktı üretir; sığmayan ek değerleri `Notes` alanına ekler.
 
 ## v3.0'daki Yenilikler
 
@@ -27,7 +34,7 @@ Excel-VCF-Converter, kişileri bir çalışma sayfasında yönetmek ve vCard (`.
 - Aktarım veri yazmadan önce algılanan kodlamayı, kişi adlarını, atlanan alanları, telefon biçimi değişikliklerini ve eklenecek yeni sütunları önizletir.
 - Yaygın vCard özelliklerini, katlanmış satırları, quoted-printable değerleri, UTF-8 ve ANSI kodlamalı dosyaları okur.
 - Ayarlarda etkinleştirildiğinde, aktarım sırasında tanınan ve özel VCF alanları için Data sütunları ekler veya geri yükler.
-- Tüm veri satırlarını ya da yalnızca seçili satırları vCard 3.0 biçiminde dışa aktarır. Filtre nedeniyle gizlenen satırlar dışa aktarılmaz.
+- Tüm veri satırlarını ya da yalnızca seçili satırları vCard 3.0 veya CSV biçiminde dışa aktarır. Filtre nedeniyle gizlenen satırlar dışa aktarılmaz.
 - vCard metnini doğru biçimde kaçışlayarak yazar; satırları vCard sınırında katlamayı ve dışa aktarılan UTF-8 dosyalarına BOM eklenip eklenmeyeceğini seçmenizi sağlar.
 - Açıkça tanınabilen telefon numaralarını aktarımda, dışa aktarımda veya her iki aşamada isteğe bağlı olarak normalleştirir.
 - Tam olarak aynı çalışma sayfası satırlarını veya ad sütunlarına göre yinelenen satırları kaldırır.
@@ -64,11 +71,24 @@ Kişi verileri, Data sayfasında başlık satırının altında başlar. Alan s�
 2. **Export** seçeneğini belirleyin ve hedef dosyayı seçin.
 3. Excel mevcut dosyanın değiştirilmesini sorarsa onaylayın.
 
-Dışa aktarıcı vCard 3.0 kayıtları oluşturur. Hem adı hem de kuruluşu olmayan satırlar atlanır. Dışa aktarma kapsamı tüm satırlar veya seçili satırlar olarak ayarlanabilir; etkin filtreler gizli satırları her zaman dışarıda bırakır.
+Dışa aktarıcı, Ayarlar'daki **Dışa aktarma formatı** seçeneği üzerinden birden fazla çıktı formatını destekler: **vCard 3.0 (Standart)**, **Google Kişiler (CSV)**, **Google Kişiler (vCard 3.0)**, **Outlook (CSV)** ve **Apple / iCloud (vCard 3.0)**. Hem adı hem de kuruluşu olmayan satırlar atlanır. Dışa aktarma kapsamı tüm satırlar veya seçili satırlar olarak ayarlanabilir; etkin filtreler gizli satırları her zaman dışarıda bırakır.
+
+## Yinelenen satırları kaldırma
+
+Data sayfasındaki **Yinelenenleri Kaldır** düğmesini kullanın. Önce etkin filtreleri temizleyin. Ayarlar'daki **Yineleme ölçütü**, karşılaştırılacak sütunları belirler:
+
+- **Tüm sütunlar** — tüm kişi sütunlarındaki değerleri aynı olan satırları kaldırır.
+- **Ad sütunları** — yalnızca **Ad**, **2. ad** ve **Soyad** sütunlarını karşılaştırır; aynı ada sahip farklı kişiler yinelenen sayılabilir.
+
+Onaydan sonra ilk eşleşen satır korunur, sonraki eşleşen satırlar kaldırılır. Bu işlem yedek oluşturmaz; önce çalışma kitabının bir kopyasını kaydedin. İşlem yinelenen satırları kaldırır, aynı kişi satırındaki yinelenen telefon veya e-posta değerlerini temizlemez.
+
+## Verileri Temizle
+
+**Verileri Temizle** onay ister; Data başlıklarının altındaki kişi satırlarını siler ve varsa **Log**, **Merge** ve **MergeBackup** sayfalarının içeriğini temizler. Data başlıkları ile **Ayarlar** ve **Fields** sayfaları korunur; yedek oluşturulmaz. Önce etkin filtreleri temizleyip çalışma kitabının bir kopyasını kaydedin.
 
 ## Benzer kişileri bulma ve birleştirme
 
-**Benzer Kişileri Bul**, Data sayfasını değiştirmeden analiz eder ve sonuçları **Merge** sayfasına yazar. Önce Data sayfasındaki tüm etkin filtreleri temizleyin.
+**Benzerleri Bul**, Data sayfasını değiştirmeden analiz eder ve sonuçları **Merge** sayfasına yazar. Önce Data sayfasındaki tüm etkin filtreleri temizleyin.
 
 Kişiler öncelikle ortak telefon numaraları veya e-posta adresleri ve uyumlu adlar üzerinden ilişkilendirilir. Tam olarak aynı satırlar da algılanır. Seçilen benzerlik düzeyi ad eşleştirmesini belirler:
 
@@ -79,25 +99,20 @@ Kişiler öncelikle ortak telefon numaraları veya e-posta adresleri ve uyumlu a
 
 Yaygın hizmet numaraları temkinli işlenir. Belirsiz eşleşmeler otomatik olarak birleştirilmek yerine inceleme için işaretlenir.
 
-**Birleştirmeyi Uygula**, planı yeniden hesaplar, onay ister, yalnızca otomatik grupları birleştirir ve tam yinelenen satırları kaldırır. İnceleme grupları değiştirilmez. Satırları silmeden önce çalışma kitabı, özgün değerleri ve birleştirme bağlamını **MergeBackup** sayfasına yazar. Birleştirme yöntemi Settings sayfasından seçilir:
+**Benzerleri birleştir**, planı yeniden hesaplar, onay ister, yalnızca otomatik grupları birleştirir ve tam yinelenen satırları kaldırır. İnceleme grupları birleştirilmez; işlem sonunda Data'da kalan tüm satırlardaki aynı aileye ait yinelenen telefon ve e-posta değerleri temizlenir. Birleştirilecek grup bulunmasa bile yinelenen değerler varsa, **Benzerleri birleştir** bunları temizlemeyi teklif eder. Satırları silmeden önce çalışma kitabı, özgün değerleri ve birleştirme bağlamını **MergeBackup** sayfasına yazar. Birleştirme yöntemi Settings sayfasından seçilir. İlk yuva korunur; farklı etiketlerdeki (ör. Cep ve İş) aynı değerler ayrı ayrı tutulur:
 
-- **Yalnızca ana kaydı koru**
-- **Boş alanları doldur**
-- **Tümünü birleştir** — mevcut uyumlu alanları kullanır ve izin verildiğinde sütun ekleyebilir
+- **Yalnızca asıl kayıt** — Diğer kayıtlardaki bilgileri aktarmadan asıl kaydı tutar; gruptaki diğer satırlar kaldırılır.
+- **Boşları doldur** — Asıl kaydın boş alanlarını diğer kayıtlardaki değerlerle doldurur; dolu alanları değiştirmez ve yeni sütun eklemez.
+- **Hepsini birleştir** — mevcut uyumlu alanları kullanır ve izin verildiğinde sütun ekleyebilir
 
 ## Ayarlar
 
-Şunları yapılandırmak için Data sayfasından **Settings** sayfasını açın:
+Çalışma kitabı seçeneklerini yapılandırmak için Data sayfasından **Ayarlar** sayfasını açın:
 
-- Arayüz dili
-- Aktarım kodlaması ve ANSI kod sayfası
-- Eksik/aktarılmış alanların sütun oluşturup oluşturamayacağı
-- Telefon işleme: türü belirtilmemiş telefonun hedefi, biçimlendirme aşaması, ülke kodu ve ulusal önek
-- Görünen ad biçimi
-- Dışa aktarma kapsamı, UTF-8 BOM ve vCard satır katlama
-- Aktarılan satırların vurgulanması ve işlem günlüğü
-- Yinelenen satır eşleştirme kuralı
-- Benzer kişi eşleştirme düzeyi ve birleştirme yöntemi
+- **Dil ve içe aktarma** — **Dil**, **İçe aktarma kodlaması** (**Otomatik**, **UTF-8** veya **ANSI**), **ANSI kod sayfası**, **İçe aktarmada eksik sütunları ekle** ve **İçe aktarılan satırları renklendir** ayarları. Otomatik seçim geçerli UTF-8 dosyalarında UTF-8'i, diğerlerinde seçili ANSI kod sayfasını kullanır.
+- **Ad ve telefonlar** — **Görünen ad biçimi**, **Tipsiz telefon numaraları**, **Telefon numaralarını biçimle** (**Kapalı**, içe aktarma, dışa aktarma veya ikisi), **Ülke kodu** ve **Ulusal önek** ayarları. Tanınmayan telefon numaraları değiştirilmez.
+- **Dışa aktarma** — **Dışa aktarma formatı**, **Dışa aktarma kapsamı** (tüm satırlar veya seçili satırlar), **Dışa aktarmada UTF-8 BOM** ve **Dışa aktarmada uzun satırları katla** ayarları.
+- **Günlük ve eşleştirme** — **Log sayfası oluştur** ayarı atlanan/geçersiz içe ve dışa aktarma öğelerinin günlüğe yazılmasını; **Yineleme ölçütü** yukarıdaki satır karşılaştırma kuralını; **Benzerlik düzeyi** ve **Birleştirme yöntemi** ise benzer kişi işlemlerini belirler.
 
 Ayarlar, yerelleştirilmiş görünen etiketleri kullanır; VBA kodu bunları kararlı iç değerlere eşler. Bir ayar yoksa veya boşsa, çalışma kitabı tanımlanmış varsayılan değeri kullanır.
 
@@ -105,7 +120,7 @@ Ayarlar, yerelleştirilmiş görünen etiketleri kullanır; VBA kodu bunları ka
 
 - `Excel-VCF-Converter.xlsm` — makro etkin Excel çalışma kitabı.
 - `src/mImport.bas` — VCF ayrıştırma, önizleme, alan ayırma ve içe aktarma.
-- `src/mExport.bas` — vCard 3.0 dışa aktarma.
+- `src/mExport.bas` — vCard 3.0 ve CSV dışa aktarma (Standart, Google Kişiler, Outlook, Apple / iCloud).
 - `src/mMerge.bas` — benzer kişi analizi ve Merge sayfası raporu.
 - `src/mMergeApply.bas` — birleştirme hazırlığı, yedekleme, alanları birleştirme ve satır kaldırma.
 - `src/mFields.bas` — alan tanımları ve Data sayfası sütun yönetimi.

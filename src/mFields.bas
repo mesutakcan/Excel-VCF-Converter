@@ -114,12 +114,13 @@ End Function
 Public Function SafeKey(ByVal prop As String) As String
     Dim k As Long, ch As String, res As String
     prop = UCase$(prop)
+    res = Space$(Len(prop))
     For k = 1 To Len(prop)
         ch = Mid$(prop, k, 1)
         If (ch >= "A" And ch <= "Z") Or (ch >= "0" And ch <= "9") Then
-            res = res & ch
+            Mid$(res, k, 1) = ch
         Else
-            res = res & "_"
+            Mid$(res, k, 1) = "_"
         End If
     Next k
     SafeKey = res
@@ -156,6 +157,21 @@ Public Function FieldIndexByKey(ByVal key As String) As Long
     Next i
 End Function
 
+' True when key is already used by a Fields-sheet field or by one of the pending new keys (1-based)
+Public Function KeyInUseIn(ByVal key As String, ByRef pending() As String, ByVal pendingCount As Long) As Boolean
+    Dim j As Long
+    If FieldIndexByKey(key) > 0 Then
+        KeyInUseIn = True
+        Exit Function
+    End If
+    For j = 1 To pendingCount
+        If pending(j) = key Then
+            KeyInUseIn = True
+            Exit Function
+        End If
+    Next j
+End Function
+
 ' Recreates the Data column of a field whose column was deleted (its f_<key> name is broken)
 Public Sub RestoreFieldColumn(ByVal key As String)
     Dim idx As Long
@@ -180,7 +196,7 @@ Private Function CreateDataColumn(ByVal key As String) As Long
     End If
 
     ws.Cells(HEADER_ROW, newCol).Formula = "=INDEX(fields_hdr,MATCH(""" & key & """,fields_keys,0),lang_no)"
-    ThisWorkbook.names.Add Name:="f_" & key, RefersTo:="='" & ws.Name & "'!" & ws.Cells(HEADER_ROW, newCol).Address, Visible:=False
+    ThisWorkbook.names.Add Name:="f_" & key, RefersTo:="='" & Replace(ws.Name, "'", "''") & "'!" & ws.Cells(HEADER_ROW, newCol).Address, Visible:=False
     ws.Columns(newCol).ColumnWidth = 14
     ws.Columns(newCol).NumberFormat = "@"
     ws.Cells(HEADER_ROW, newCol).NumberFormat = "General"
@@ -189,8 +205,10 @@ End Function
 
 ' Re-applies the AutoFilter so it covers the header cells of newly added columns
 Public Sub RefreshAutoFilter()
-    Dim ws As Worksheet
+    Dim ws As Worksheet, lastCol As Long
     Set ws = DataSheet()
+    lastCol = LastFieldCol()
+    If lastCol = 0 Then Exit Sub
     If ws.AutoFilterMode Then ws.AutoFilterMode = False
-    ws.Range(ws.Cells(HEADER_ROW, 1), ws.Cells(HEADER_ROW, LastFieldCol())).AutoFilter
+    ws.Range(ws.Cells(HEADER_ROW, 1), ws.Cells(HEADER_ROW, lastCol)).AutoFilter
 End Sub
